@@ -82,7 +82,7 @@ birthsdt <- apde.data::birth(
            "chi_race_aic_japanese", "chi_race_aic_korean", "chi_race_aic_samoan",
            "chi_race_aic_vietnamese", "edu_grp", "hra20_name", "mage5",
            "pov200grp", "race3", "race3_hispanic", "race4",
-           "teen1517", 'chi_age', 'chi_year', 'creation_date'),
+           "teen1519", 'chi_age', 'chi_year', 'creation_date'),
   year = (latest_year-9):latest_year, # latest_year was defined above
   kingco = TRUE)
 ```
@@ -133,13 +133,13 @@ myinstructions <- chi_generate_tro_shell(
 )
 ```
 
-As stated in the introduction, for this vignette we will focus on the adolescent birth rate (`teen1517`). This is because it is the only true rate, with a population denominator, among all of the birth indicators.
+As stated in the introduction, for this vignette we will focus on the adolescent birth rate (`teen1519`). This is because it is the only true rate, with a population denominator, among all of the birth indicators.
 
 ```{r filter-instructions}
 #| warning: false
 #| message: false
 
-myinstructions <- myinstructions[indicator_key == 'teen1517']
+myinstructions <- myinstructions[indicator_key == 'teen1519']
 ```
 
 Let's examine the top six rows of our instructions:
@@ -330,7 +330,7 @@ myrates <- rads::age_standardize(ph.data = mycombo,
                                  my.pop = 'pop',
                                  per = 1000, # adolescent birth rate is per 1,000, not 100,000
                                  conf.level = 0.90,
-                                 group_by = c("indicator_key", "year", "tab", "cat1", "cat1_group", 
+                                 by = c("indicator_key", "year", "tab", "cat1", "cat1_group", 
                                               "cat1_varname", "cat2", "cat2_group", "cat2_varname"))
 ```
 
@@ -399,14 +399,10 @@ This step uses `chi_generate_metadata()` to combine existing metadata with our c
 #| message: false
 
 # Connect to the production server where we stored last year's metadata
-db_chi_prod <- odbc::dbConnect(
-  odbc::odbc(),
-  Driver = "SQL Server",
-  Server = "KCITSQLPRPHIP40", 
-  Database = "PHExtractStore")
+db_chi_prod <- apde.connect::connect(database = 'phextractstore', prod = TRUE)
 
 # Retrieve existing metadata from the database
-metadata_old <- setDT(odbc::dbGetQuery(
+metadata_old <- setDT(DBI::dbGetQuery(
   conn = db_chi_prod,
   statement = glue::glue_sql("SELECT * FROM [PHExtractStore].[APDE].[birth_metadata]
       WHERE indicator_key IN ({unique(myrates$indicator_key)*})", .con = db_chi_prod)))
@@ -493,7 +489,7 @@ rates_old <- DBI::dbGetQuery(
   conn = db_chi_prod,
   statement = "SELECT * FROM [PHExtractStore].[APDE].[birth_results]
         WHERE tab IN ('_kingcounty', 'demgroups') AND chi = 1 AND
-        indicator_key = 'teen1517'")
+        indicator_key = 'teen1519'")
 
 # Compare old and new estimates
 mycomparison <- chi_compare_estimates(OLD = rates_old,
@@ -645,11 +641,7 @@ SharePoint_Parent <- strsplit(sharepoint_output_dir, "/")[[1]][1]
 fff = drv$get_item(SharePoint_Parent)$delete(confirm = FALSE)
 
 # Drop the SQL Server tables
-db_chi_dev <- odbc::dbConnect(
-  odbc::odbc(),
-  Driver = "SQL Server",
-  Server = "KCITSQLUATHIP40", # dev server
-  Database = "PHExtractStore")
+db_chi_dev <- apde.connect::connect(database = 'phextractstore', prod = FALSE)
 
 DBI::dbExecute(conn = db_chi_dev, "DROP TABLE [PHExtractStore].[APDE_WIP].[junk_results]")
 DBI::dbExecute(conn = db_chi_dev, "DROP TABLE [PHExtractStore].[APDE_WIP].[junk_metadata]")
