@@ -274,7 +274,7 @@ myplot <- chi_plot_demographics(
 knitr::include_graphics(myplot)
 ```
 
-In addition, `width`, `height`, and `dpi` control the canvas itself. The function will not accept a `width` below 4 inches. By default (`height = NULL`) the height of each image is calculated automatically from its number of bars, so bars stay a similar thickness whether an indicator has a few bars or many. If you supply a `height`, that fixed height is used for every image.
+In addition, `width`, `height`, and `dpi` control the canvas itself. The function will not accept a `width` below 3 inches. It will also stop, with an explanation, if any value label would not fit inside or next to its bar, which can happen on a narrow image with very long y axis labels; if so, use a larger `width`. By default (`height = NULL`) the height of each image is calculated automatically from its number of bars, so bars stay a similar thickness whether an indicator has a few bars or many. If you supply a `height`, that fixed height is used for every image.
 
 # Official CHI indicators only (by default)
 

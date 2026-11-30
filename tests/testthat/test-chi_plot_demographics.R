@@ -31,9 +31,10 @@
     expect_false(dir.exists(out_dir)) # nothing is created when validation fails
   })
 
-  test_that("chi_plot_demographics() requires a width of at least 4 inches", {
-    expect_error(chi_plot_demographics("brfss", width = 3.9), "at least 4")
-    expect_error(chi_plot_demographics("brfss", width = 0), "at least 4")
+  test_that("chi_plot_demographics() requires a width of at least 3 inches", {
+    expect_error(chi_plot_demographics("brfss", width = 2.9), "at least 3")
+    expect_error(chi_plot_demographics("brfss", width = 0), "at least 3")
+    expect_error(chi_plot_demographics("brfss", width = NA_real_), "at least 3")
   })
 
   test_that("chi_plot_demographics() stops when both race3 and race4 are requested", {
@@ -158,6 +159,19 @@
       chi_plot_demographics(table_name = "brfss", indicator_key = "chi_no_pcp",
                             cat1_varname = c("chi_geo_kc", "not_a_varname"), output_dir = out_dir),
       "not_a_varname")
+  })
+
+  test_that("chi_plot_demographics() accepts a width narrower than 4 inches", {
+    skip_if_no_chi_db()
+    skip_if_not_installed("png")
+    out_dir <- withr::local_tempdir()
+
+    files <- chi_plot_demographics(table_name = "brfss", indicator_key = "chi_no_pcp",
+                                   cat1_varname = c("chi_geo_kc", "race4", "chi_geo_region"),
+                                   output_dir = out_dir, width = 3.5, height = 3, dpi = 100)
+
+    dims <- dim(png::readPNG(files)) # rows (height), columns (width), channels
+    expect_equal(dims[2], 350)
   })
 
   test_that("chi_plot_demographics() stops when a supplied height leaves no room for the bars", {
