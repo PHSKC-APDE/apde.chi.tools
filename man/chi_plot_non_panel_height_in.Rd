@@ -27,4 +27,15 @@ Measured the same way as \code{\link[=chi_plot_panel_width_in]{chi_plot_panel_wi
 measured in 'null' units, which converts to zero inches, so the sum of the absolute
 rows is everything else. The height of the measuring device does not matter.
 }
+\examples{
+d <- data.frame(group = c('North', 'Seattle', 'South'), result = c(0.2, 0.3, 0.25))
+p <- ggplot2::ggplot(d, ggplot2::aes(x = group, y = result)) +
+  ggplot2::geom_col() +
+  ggplot2::coord_flip() +
+  ggplot2::labs(title = 'A title', caption = 'A caption')
+
+# inches used by the title, caption and margins on a 4 inch wide image
+apde.chi.tools:::chi_plot_non_panel_height_in(p, width = 4)
+
+}
 \keyword{internal}
