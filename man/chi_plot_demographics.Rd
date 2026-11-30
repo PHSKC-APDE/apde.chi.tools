@@ -81,8 +81,12 @@ re-running on a different day does not overwrite earlier images. If
 
 Default \code{date_stamp = FALSE}.}
 
-\item{width}{Numeric. Image width in inches. Must be at least 4; narrower
-images leave too little room for the y axis labels, bars and caption.
+\item{width}{Numeric. Image width in inches. Must be at least 3; narrower
+images leave too little room for the y axis labels, bars and caption. Even
+at 3 inches or more, very long y axis labels can leave too little room for
+the bars, so the function also stops with an explanation if any value label
+would not fit inside or next to its bar. If that happens, use a larger
+\code{width}.
 
 Default \code{width = 4}.}
 

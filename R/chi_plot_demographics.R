@@ -102,8 +102,12 @@
 #'
 #'   Default `date_stamp = FALSE`.
 #'
-#' @param width Numeric. Image width in inches. Must be at least 4; narrower
-#'   images leave too little room for the y axis labels, bars and caption.
+#' @param width Numeric. Image width in inches. Must be at least 3; narrower
+#'   images leave too little room for the y axis labels, bars and caption. Even
+#'   at 3 inches or more, very long y axis labels can leave too little room for
+#'   the bars, so the function also stops with an explanation if any value label
+#'   would not fit inside or next to its bar. If that happens, use a larger
+#'   `width`.
 #'
 #'   Default `width = 4`.
 #'
@@ -280,8 +284,11 @@ chi_plot_demographics <- function(table_name,
 
     image_type <- match.arg(image_type)
 
-    if (!is.numeric(width) || length(width) != 1 || is.na(width) || width < 4) {
-      stop("\n\U1F6D1 `width` must be a single number of at least 4 (inches). ",
+    # 3 inches is the narrowest sensible image. Even so, very long y axis labels can
+    # leave too little room for the bars, so each graph's bar labels are also checked
+    # once they have been measured (see the label check in the plotting loop).
+    if (!is.numeric(width) || length(width) != 1 || is.na(width) || width < 3) {
+      stop("\n\U1F6D1 `width` must be a single number of at least 3 (inches). ",
            "Narrower images do not leave enough room for the y axis labels, bars and caption.")
     }
     if (!is.null(height) && (!is.numeric(height) || length(height) != 1 || is.na(height) || height <= 0)) {
@@ -648,6 +655,36 @@ chi_plot_demographics <- function(table_name,
         y_needed <- max(outside[['label_anchor']] / room, na.rm = TRUE) # the neediest label sets the axis
         if (!is.finite(y_needed) || y_needed <= y_max * 1.001) break # no real growth → settled
         y_max <- y_needed # grow the axis, then re-test every label next pass
+      }
+
+      # final check that every bar label actually fits where it will be drawn. The loop
+      # above normally makes sure of this, but it can give up before then: when a label
+      # is nearly as wide as the whole panel (see the 0.05 floor on `room`), or after 5
+      # passes. That can happen on a narrow image with long y axis labels, and would
+      # leave a label cut off at the right edge of the image, or a white label spilling
+      # out of its bar, so stop instead.
+      #
+      # Positions are in inches from the left edge of the panel. A bar's length is its
+      # share of the axis (result / y_max) times the panel width.
+      labeled <- dt_ik[!is.na(label)] # suppressed rows have no label to check
+
+      # an inside label is centered in its bar, so the bar must be at least as long as the
+      # label plus a gap at each end (the same rule the loop above used)
+      labeled[, bar_end_in := (result / y_max) * panel_in]
+      labeled[, fits := TRUE]
+      labeled[label_inside == TRUE, fits := bar_end_in >= label_w_in + 2 * label_gap_in]
+
+      # an outside label starts one gap past label_anchor (the end of the bar or of its
+      # confidence interval, whichever is further right) and must end within the panel
+      labeled[, outside_label_end_in := (label_anchor / y_max) * panel_in + label_gap_in + label_w_in]
+      labeled[label_inside == FALSE, fits := outside_label_end_in <= panel_in]
+
+      labels_that_do_not_fit <- labeled[fits == FALSE]
+      if (nrow(labels_that_do_not_fit) > 0) {
+        bad_labels <- paste0("'", labels_that_do_not_fit[['cat1_group']], "' (", labels_that_do_not_fit[['label']], ")")
+        stop("\n\U1F6D1 `width` = ", width, " inches is too narrow for indicator_key '", ik, "'. ",
+             "These bar labels do not fit inside or next to their bars: ",
+             paste(bad_labels, collapse = ", "), ". Use a larger `width`.")
       }
 
       # group separators run from the right edge of the panel left across the y axis

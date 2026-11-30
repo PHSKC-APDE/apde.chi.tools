@@ -15,7 +15,7 @@ Description: This package provides tools for epidemiologists within Public Healt
     facilitates pushing and pulling data to APDE servers.
 URL: https://github.com/PHSKC-APDE/apde.chi.tools
 BugReports: https://github.com/PHSKC-APDE/apde.chi.tools/issues
-License: MIT + file LICENSE
+License: Apache License (>= 2)
 Encoding: UTF-8
 Imports:
     apde.connect,
@@ -27,6 +27,7 @@ Imports:
     future.apply,
     ggplot2,
     glue (>= 1.6.1),
+    grDevices,
     grid,
     odbc (>= 1.2.2),
     progressr,

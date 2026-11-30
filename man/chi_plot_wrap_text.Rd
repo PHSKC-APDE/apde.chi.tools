@@ -25,4 +25,11 @@ that none is wider than \code{max_in} inches when drawn. A single word wider tha
 
 Used internally by \code{\link[=chi_plot_demographics]{chi_plot_demographics()}}.
 }
+\examples{
+wrapped <- apde.chi.tools:::chi_plot_wrap_text(
+  'Adults who did not see a doctor in the past year because of cost',
+  max_in = 2, fontsize = 10)
+cat(wrapped)
+
+}
 \keyword{internal}

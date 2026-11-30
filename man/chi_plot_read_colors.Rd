@@ -16,4 +16,9 @@ Reads \code{inst/ref/tableau_colors.csv}, which holds one hex color for each \co
 
 Used internally by \code{\link[=chi_plot_demographics]{chi_plot_demographics()}}.
 }
+\examples{
+tableau_colors <- apde.chi.tools:::chi_plot_read_colors()
+head(tableau_colors)
+
+}
 \keyword{internal}

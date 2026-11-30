@@ -27,4 +27,11 @@ the rightmost 4 characters. If a single year and a range end in the same year
 stable estimate. Anything that is not a plain 'NNNN-NNNN' range counts as a single
 year.
 }
+\examples{
+# '2023' and '2019-2023' both end in 2023, so the wider range, '2019-2023', is kept
+dt <- data.table::data.table(year = c('2022', '2023', '2019-2023'),
+                             result = c(0.10, 0.12, 0.11))
+apde.chi.tools:::chi_plot_latest_year(dt)
+
+}
 \keyword{internal}

@@ -35,4 +35,17 @@ gave to \code{race4}.
 \item \code{'race3'} requested: nothing is changed.
 }
 }
+\examples{
+# 'ind_a' has both race3 and race4; 'ind_b' only has race3
+dt <- data.table::data.table(
+  indicator_key = c('ind_a', 'ind_a', 'ind_b'),
+  cat1_varname = c('race3', 'race4', 'race3'))
+
+# cat1_varname = NULL: ind_a keeps only race4, ind_b keeps its race3
+apde.chi.tools:::chi_plot_resolve_race(dt, cat1_varname = NULL)
+
+# race4 requested: ind_b's race3 rows are relabeled race4
+apde.chi.tools:::chi_plot_resolve_race(dt, cat1_varname = c('chi_geo_kc', 'race4'))
+
+}
 \keyword{internal}

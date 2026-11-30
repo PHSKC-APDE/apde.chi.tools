@@ -12,6 +12,10 @@
 #' @return A named character vector of hex colors, where the names are `cat1`
 #' values.
 #'
+#' @examples
+#' tableau_colors <- apde.chi.tools:::chi_plot_read_colors()
+#' head(tableau_colors)
+#'
 #' @keywords internal
 chi_plot_read_colors <- function() {
   tableau_file <- system.file('ref', 'tableau_colors.csv', package = 'apde.chi.tools')
@@ -59,6 +63,18 @@ chi_plot_read_colors <- function() {
 #' `substituted`, a character vector of the `indicator_key` values whose `race3`
 #' was used in place of a requested `race4`.
 #'
+#' @examples
+#' # 'ind_a' has both race3 and race4; 'ind_b' only has race3
+#' dt <- data.table::data.table(
+#'   indicator_key = c('ind_a', 'ind_a', 'ind_b'),
+#'   cat1_varname = c('race3', 'race4', 'race3'))
+#'
+#' # cat1_varname = NULL: ind_a keeps only race4, ind_b keeps its race3
+#' apde.chi.tools:::chi_plot_resolve_race(dt, cat1_varname = NULL)
+#'
+#' # race4 requested: ind_b's race3 rows are relabeled race4
+#' apde.chi.tools:::chi_plot_resolve_race(dt, cat1_varname = c('chi_geo_kc', 'race4'))
+#'
 #' @keywords internal
 chi_plot_resolve_race <- function(dt, cat1_varname) {
   dt <- data.table::copy(dt)
@@ -100,6 +116,12 @@ chi_plot_resolve_race <- function(dt, cat1_varname) {
 #'
 #' @return A data.table with the rows for the chosen year. It has zero rows if `dt`
 #' had none.
+#'
+#' @examples
+#' # '2023' and '2019-2023' both end in 2023, so the wider range, '2019-2023', is kept
+#' dt <- data.table::data.table(year = c('2022', '2023', '2019-2023'),
+#'                              result = c(0.10, 0.12, 0.11))
+#' apde.chi.tools:::chi_plot_latest_year(dt)
 #'
 #' @keywords internal
 chi_plot_latest_year <- function(dt) {
@@ -315,6 +337,9 @@ chi_plot_order_groups <- function(dt, cat1_varname) {
 #'
 #' @return A numeric vector the same length as `labels`, in inches.
 #'
+#' @examples
+#' apde.chi.tools:::chi_plot_text_width_in(c('17.5%', '$123,456', NA), size = 4)
+#'
 #' @keywords internal
 chi_plot_text_width_in <- function(labels, size) {
   fontsize <- size * (72.27 / 25.4)
@@ -342,6 +367,12 @@ chi_plot_text_width_in <- function(labels, size) {
 #' @param fontface Font face, e.g., 'plain' or 'bold'.
 #'
 #' @return A single character string with `\\n` where lines should break.
+#'
+#' @examples
+#' wrapped <- apde.chi.tools:::chi_plot_wrap_text(
+#'   'Adults who did not see a doctor in the past year because of cost',
+#'   max_in = 2, fontsize = 10)
+#' cat(wrapped)
 #'
 #' @keywords internal
 chi_plot_wrap_text <- function(text, max_in, fontsize, fontface = 'plain') {
@@ -428,6 +459,16 @@ chi_plot_panel_width_in <- function(plot, width, height) {
 #'
 #' @return The non-panel height in inches. Falls back to 1 inch if the measurement
 #' fails for any reason.
+#'
+#' @examples
+#' d <- data.frame(group = c('North', 'Seattle', 'South'), result = c(0.2, 0.3, 0.25))
+#' p <- ggplot2::ggplot(d, ggplot2::aes(x = group, y = result)) +
+#'   ggplot2::geom_col() +
+#'   ggplot2::coord_flip() +
+#'   ggplot2::labs(title = 'A title', caption = 'A caption')
+#'
+#' # inches used by the title, caption and margins on a 4 inch wide image
+#' apde.chi.tools:::chi_plot_non_panel_height_in(p, width = 4)
 #'
 #' @keywords internal
 chi_plot_non_panel_height_in <- function(plot, width) {

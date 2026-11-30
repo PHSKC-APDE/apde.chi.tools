@@ -21,4 +21,8 @@ wants points, so this converts between the two.
 
 Used internally by \code{\link[=chi_plot_demographics]{chi_plot_demographics()}}.
 }
+\examples{
+apde.chi.tools:::chi_plot_text_width_in(c('17.5\%', '$123,456', NA), size = 4)
+
+}
 \keyword{internal}
