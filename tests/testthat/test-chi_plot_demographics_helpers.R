@@ -107,6 +107,64 @@
       c("5.0", "5.0"))
   })
 
+# chi_plot_validate_custom_labels() ----
+  test_that("chi_plot_validate_custom_labels() passes NULL through", {
+    expect_null(chi_plot_validate_custom_labels(NULL))
+  })
+
+  test_that("chi_plot_validate_custom_labels() returns a data.table copy of just the needed columns", {
+    df <- data.frame(indicator_key = "a", cat1_group = "King County", label = "<1%", notes = "drop me")
+    out <- chi_plot_validate_custom_labels(df)
+
+    expect_true(data.table::is.data.table(out))
+    expect_equal(names(out), c("indicator_key", "cat1_group", "label"))
+    expect_equal(names(df), c("indicator_key", "cat1_group", "label", "notes")) # input unchanged
+  })
+
+  test_that("chi_plot_validate_custom_labels() rejects bad input", {
+    good <- data.table::data.table(indicator_key = "a", cat1_group = "b", label = "c")
+
+    expect_error(chi_plot_validate_custom_labels("not a table"), "custom_labels")
+    expect_error(chi_plot_validate_custom_labels(good[, list(indicator_key, label)]), "cat1_group")
+    expect_error(chi_plot_validate_custom_labels(data.table::copy(good)[, label := 5]), "label")
+    expect_error(chi_plot_validate_custom_labels(data.table::copy(good)[, cat1_group := NA_character_]),
+                 "cat1_group")
+    expect_error(chi_plot_validate_custom_labels(rbind(good, good)), "more than one label")
+  })
+
+# chi_plot_apply_custom_labels() ----
+  test_that("chi_plot_apply_custom_labels() replaces only the matching labels, exactly as given", {
+    dt <- data.table::data.table(
+      indicator_key = c("a", "a", "a", "b"),
+      cat1_group = c("King County", "Seattle", "South", "Seattle"),
+      result = c(0.78, 0.005, 0.2, 0.3),
+      label = c("78.0%", "0.5%!", "20.0%", "30.0%"))
+    custom <- data.table::data.table(indicator_key = c("a", "a"),
+                                     cat1_group = c("King County", "Seattle"),
+                                     label = c("1,032 (78%)", "<1%"))
+
+    out <- chi_plot_apply_custom_labels(dt, custom)
+
+    # the caution '!' is not carried over to the custom label; indicator b's Seattle is untouched
+    expect_equal(out$label, c("1,032 (78%)", "<1%", "20.0%", "30.0%"))
+    expect_equal(nrow(out$matched), 2)
+    expect_equal(nrow(out$suppressed), 0)
+    expect_equal(dt$label, c("78.0%", "0.5%!", "20.0%", "30.0%")) # input unchanged
+  })
+
+  test_that("chi_plot_apply_custom_labels() does not label rows with no result", {
+    dt <- data.table::data.table(indicator_key = "a", cat1_group = c("King County", "South"),
+                                 result = c(0.5, NA), label = c("50.0%", NA))
+    custom <- data.table::data.table(indicator_key = "a", cat1_group = c("South", "Nowhere"),
+                                     label = c("ignored", "unmatched"))
+
+    out <- chi_plot_apply_custom_labels(dt, custom)
+
+    expect_equal(out$label, c("50.0%", NA))
+    expect_equal(out$matched$cat1_group, "South")
+    expect_equal(out$suppressed$cat1_group, "South")
+  })
+
 # chi_plot_latest_year() ----
   test_that("chi_plot_latest_year() keeps the most recent ending year", {
     dt <- data.table::data.table(year = c("2020", "2021", "2022", "2022"), x = 1:4)
