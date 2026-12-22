@@ -27,6 +27,7 @@
     expect_error(chi_plot_demographics("brfss", title = c("a", "b")), "title")
     expect_error(chi_plot_demographics("brfss", title = 5), "title")
     expect_error(chi_plot_demographics("brfss", subtitle = NA_character_), "subtitle")
+    expect_error(chi_plot_demographics("brfss", custom_labels = "<1%"), "custom_labels")
 
     expect_false(dir.exists(out_dir)) # nothing is created when validation fails
   })
@@ -172,6 +173,24 @@
 
     dims <- dim(png::readPNG(files)) # rows (height), columns (width), channels
     expect_equal(dims[2], 350)
+  })
+
+  test_that("chi_plot_demographics() uses custom labels and warns about unmatched ones", {
+    skip_if_no_chi_db()
+    out_dir <- withr::local_tempdir()
+
+    # a long label that must be placed outside its bar, plus a typo that matches nothing
+    custom <- data.table::data.table(
+      indicator_key = "chi_no_pcp",
+      cat1_group = c("King County", "Kng County"),
+      label = c("1,032,000 (78%)", "typo"))
+
+    expect_warning(
+      files <- chi_plot_demographics(table_name = "brfss", indicator_key = "chi_no_pcp",
+                                     cat1_varname = c("chi_geo_kc", "chi_geo_region"),
+                                     output_dir = out_dir, dpi = 100, custom_labels = custom),
+      "did not match any bar")
+    expect_true(file.exists(files))
   })
 
   test_that("chi_plot_demographics() stops when a supplied height leaves no room for the bars", {
