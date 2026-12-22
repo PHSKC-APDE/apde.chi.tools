@@ -191,6 +191,137 @@ chi_plot_bar_labels <- function(result, result_type, caution) {
   label
 }
 
+# chi_plot_validate_custom_labels() ----
+#' Check and standardize the `custom_labels` argument
+#'
+#' @description
+#' Confirms that `custom_labels` (an argument of [chi_plot_demographics()]) is a
+#' table of character columns `indicator_key`, `cat1_group` and `label`, with no
+#' missing values and at most one label per `indicator_key` / `cat1_group` pair.
+#' Duplicated pairs are an error, because there is no way to know which label
+#' the user actually wants.
+#'
+#' Returns a data.table copy holding only those three columns, so the caller's
+#' object is never modified and any extra columns are ignored.
+#'
+#' Used internally by [chi_plot_demographics()].
+#'
+#' @param custom_labels `NULL`, or a data.frame / data.table with the columns
+#' `indicator_key`, `cat1_group` and `label`.
+#'
+#' @return `NULL` when `custom_labels` is `NULL`, otherwise a data.table with the
+#' columns `indicator_key`, `cat1_group` and `label`.
+#'
+#' @examples
+#' apde.chi.tools:::chi_plot_validate_custom_labels(
+#'   data.frame(indicator_key = 'chi_no_pcp',
+#'              cat1_group = 'King County',
+#'              label = '1,032 (78%)',
+#'              notes = 'extra columns are dropped'))
+#'
+#' @keywords internal
+chi_plot_validate_custom_labels <- function(custom_labels) {
+  if (is.null(custom_labels)) return(NULL)
+
+  required_cols <- c('indicator_key', 'cat1_group', 'label')
+
+  if (!is.data.frame(custom_labels)) {
+    stop("\n\U1F6D1 `custom_labels` must be NULL or a data.frame / data.table with the columns ",
+         paste0("'", required_cols, "'", collapse = ', '), ".")
+  }
+
+  missing_cols <- setdiff(required_cols, names(custom_labels))
+  if (length(missing_cols) > 0) {
+    stop("\n\U1F6D1 `custom_labels` is missing the column(s): ",
+         paste0("'", missing_cols, "'", collapse = ', '), ".")
+  }
+
+  # copy so the user's object is never modified by reference, and keep only the
+  # columns this function uses
+  custom_labels <- data.table::as.data.table(data.table::copy(custom_labels))[, .SD, .SDcols = required_cols]
+
+  for (col in required_cols) {
+    if (!is.character(custom_labels[[col]]) || anyNA(custom_labels[[col]])) {
+      stop("\n\U1F6D1 `custom_labels$", col, "` must be a character column with no missing values.")
+    }
+  }
+
+  duplicated_pairs <- custom_labels[duplicated(custom_labels, by = c('indicator_key', 'cat1_group'))]
+  if (nrow(duplicated_pairs) > 0) {
+    stop("\n\U1F6D1 `custom_labels` has more than one label for the same `indicator_key` / `cat1_group`: ",
+         paste0(duplicated_pairs[['indicator_key']], " / ", duplicated_pairs[['cat1_group']], collapse = ', '),
+         ". Please supply only one label for each.")
+  }
+
+  custom_labels
+}
+
+# chi_plot_apply_custom_labels() ----
+#' Replace standard bar labels with user-supplied ones
+#'
+#' @description
+#' Swaps in the `custom_labels` (see [chi_plot_demographics()]) that match a row of
+#' `dt` on `indicator_key` and `cat1_group`. Bars without a matching custom label
+#' keep their standard label, so a single label can be replaced.
+#'
+#' A custom label is used exactly as given: nothing is added to it, not even the
+#' caution symbol ('!'). If a caution flag is wanted, it must be in the custom label.
+#'
+#' A custom label that matches a row with no `result` (e.g., a suppressed estimate)
+#' is not used, because there is no bar to label: that row keeps its suppression
+#' symbol. The caller is told about these rows so it can warn the user.
+#'
+#' Because this runs before the bar labels are measured, custom labels go through the
+#' same inside / outside placement and fit checks as the standard labels.
+#'
+#' Used internally by [chi_plot_demographics()].
+#'
+#' @param dt A data.table with the columns `indicator_key`, `cat1_group`, `result`
+#' and `label` (the standard labels from [chi_plot_bar_labels()]).
+#' @param custom_labels A data.table from [chi_plot_validate_custom_labels()].
+#'
+#' @return A list with:
+#' * `label`: a character vector of bar labels, in the same order as the rows of `dt`.
+#' * `matched`: a data.table of the `indicator_key` / `cat1_group` pairs in `dt` that
+#' had a custom label, whether or not it was used.
+#' * `suppressed`: a data.table of the matched pairs whose custom label was not used
+#' because the row has no `result`.
+#'
+#' @examples
+#' dt <- data.table::data.table(
+#'   indicator_key = 'chi_no_pcp',
+#'   cat1_group = c('King County', 'Seattle', 'South'),
+#'   result = c(0.78, 0.005, NA),
+#'   label = c('78.0%', '0.5%', NA))
+#' custom <- data.table::data.table(
+#'   indicator_key = 'chi_no_pcp',
+#'   cat1_group = c('Seattle', 'South'),
+#'   label = c('<1%', 'not used: South is suppressed'))
+#' apde.chi.tools:::chi_plot_apply_custom_labels(dt, custom)
+#' # $label: '78.0%' '<1%' NA
+#'
+#' @keywords internal
+chi_plot_apply_custom_labels <- function(dt, custom_labels) {
+  key_cols <- c('indicator_key', 'cat1_group')
+
+  # work on a copy so the caller's table is not changed by reference
+  dt <- data.table::copy(dt)[, .SD, .SDcols = c(key_cols, 'result', 'label')]
+
+  # update merge/join: each row of dt picks up its custom label, if it has one. Row order
+  # is unchanged, so the result lines up with the caller's table.
+  dt[custom_labels, on = key_cols, custom_label := i.label]
+
+  # only rows that have a bar (a result) can take a custom label
+  use_custom <- !is.na(dt[['custom_label']]) & !is.na(dt[['result']])
+  dt[use_custom, label := custom_label]
+
+  list(
+    label = dt[['label']],
+    matched = dt[!is.na(custom_label), .SD, .SDcols = c(key_cols)],
+    suppressed = dt[!is.na(custom_label) & is.na(result), .SD, .SDcols = c(key_cols)]
+  )
+}
+
 # chi_plot_is_catchall() ----
 #' Identify catch-all categories
 #'
