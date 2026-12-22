@@ -47,6 +47,11 @@
 #'   `date_stamp = TRUE`. Existing files with the same name in `output_dir` are
 #'   overwritten.
 #'
+#'   Bar labels are made from `result` (e.g. `'17.5%'`), but any of them can be
+#'   replaced with `custom_labels`. Custom labels go through the same placement
+#'   checks as the standard ones, so a long custom label should be formatted
+#'   properly.
+#'
 #' @param table_name Character. Name of a single SQL table in
 #'   `PHExtractStore.APDE` ending in `_results` (e.g. use `'acs'` for
 #'   `'acs_results'`). Required, length 1.
@@ -185,6 +190,31 @@
 #'   Default `subtitle = NULL`, which writes no subtitle and reserves no space for
 #'   one.
 #'
+#' @param custom_labels A data.frame or data.table of bar labels to use instead
+#'   of the standard ones, with three character columns:
+#'   * `indicator_key`: the indicator whose graph the label belongs on.
+#'   * `cat1_group`: the bar to label, spelled exactly as in the results table
+#'   (e.g. `'King County'`).
+#'   * `label`: the text to draw, e.g. `'<1%'` or `'1,032 (78%)'`.
+#'
+#'   Only the bars listed are changed; every other bar keeps its standard label,
+#'   so you can replace a single label. Each custom label is drawn **exactly as
+#'   given**: nothing is added, not even the caution symbol (`'!'`), so include
+#'   it in `label` if you want it. Each `indicator_key` / `cat1_group` pair may
+#'   appear only once. Extra columns are ignored.
+#'
+#'   A warning is given, and the label is not used, when a row of
+#'   `custom_labels`:
+#'
+#'   - matches a suppressed bar (or any bar with no `result`), which keeps its
+#'   suppression symbol, or
+#'   - matches no bar on any graph made by the call, usually because of a typo
+#'   in `indicator_key` or `cat1_group`, or because that bar was filtered out by
+#'   `indicator_key` or `cat1_varname`.
+#'
+#'   Default `custom_labels = NULL`, which uses the standard labels for every
+#'   bar.
+#'
 #' @examples
 #' \dontrun{
 #' # every indicator_key in acs_results, default county / race / region grouping
@@ -228,6 +258,19 @@
 #'   prod = FALSE,
 #'   show_caption = FALSE
 #' )
+#'
+#' # replace two of the standard labels, e.g. to show a count with the percent or
+#' # a '<1%' that the standard rounding cannot produce. Every other bar keeps its
+#' # standard label
+#' chi_plot_demographics(
+#'   table_name = "brfss",
+#'   indicator_key = "chi_no_pcp",
+#'   custom_labels = data.table::data.table(
+#'     indicator_key = "chi_no_pcp",
+#'     cat1_group = c("King County", "Seattle"),
+#'     label = c("1,032 (78%)", "<1%")
+#'   )
+#' )
 #' }
 #'
 #' @return Invisibly returns a character vector of the file paths written, one per
@@ -249,7 +292,8 @@ chi_plot_demographics <- function(table_name,
                                   show_caption = TRUE,
                                   trim_margin = TRUE,
                                   title = NULL,
-                                  subtitle = NULL) {
+                                  subtitle = NULL,
+                                  custom_labels = NULL) {
 
   # - read Tableau color scheme ----
     # one row per `cat1` (Tableau Style Guide category) with its hex color; to add a
@@ -322,6 +366,10 @@ chi_plot_demographics <- function(table_name,
     if (!is.null(subtitle) && (!is.character(subtitle) || length(subtitle) != 1 || is.na(subtitle))) {
       stop("\n\U1F6D1 `subtitle` must be NULL or a single (length 1), non-NA character string.")
     }
+
+    # returns a data.table copy with only the needed columns, or NULL. See
+    # chi_plot_validate_custom_labels().
+    custom_labels <- chi_plot_validate_custom_labels(custom_labels)
 
     if (!dir.exists(output_dir)) dir.create(output_dir, recursive = TRUE)
 
@@ -448,6 +496,12 @@ chi_plot_demographics <- function(table_name,
   # - build & save one plot per indicator ----
     saved_files <- character(0)
 
+    # custom label pairs (indicator_key / cat1_group) that matched a bar, and those
+    # that matched a bar with no result. Collected across every indicator so that
+    # one warning of each kind can be given after all the graphs are made.
+    custom_matched <- list()
+    custom_suppressed <- list()
+
     for (ik in ik_requested) {
 
       dt_ik <- CHIestimates[indicator_key == ik]
@@ -484,6 +538,16 @@ chi_plot_demographics <- function(table_name,
       # with no result (e.g. suppressed) get no label; the suppression symbol for those
       # rows is drawn on its own below. See chi_plot_bar_labels().
       dt_ik[, label := chi_plot_bar_labels(result, result_type, caution)]
+
+      # swap in any user-supplied labels. This must happen before the labels are
+      # measured (below) so that custom labels get the same inside / outside
+      # placement and fit checks as the standard ones. See chi_plot_apply_custom_labels().
+      if (!is.null(custom_labels)) {
+        custom <- chi_plot_apply_custom_labels(dt_ik, custom_labels)
+        dt_ik[, label := custom$label]
+        custom_matched[[ik]] <- custom$matched
+        custom_suppressed[[ik]] <- custom$suppressed
+      }
 
       # CUSTOM: if race3_hispanic appears for this indicator, append it to cv_requested
       if ("race3_hispanic" %in% dt_ik$cat1_varname && !"race3_hispanic" %in% cv_requested) {
@@ -653,7 +717,7 @@ chi_plot_demographics <- function(table_name,
         # i.e. y_max >= anchor / (1 - (label_w + gap)/panel_in)
         room <- pmax(1 - (outside[['label_w_in']] + 2 * label_gap_in) / panel_in, 0.05) # axis share left for the bar
         y_needed <- max(outside[['label_anchor']] / room, na.rm = TRUE) # the neediest label sets the axis
-        if (!is.finite(y_needed) || y_needed <= y_max * 1.001) break # no real growth → settled
+        if (!is.finite(y_needed) || y_needed <= y_max * 1.001) break # no real growth -> settled
         y_max <- y_needed # grow the axis, then re-test every label next pass
       }
 
@@ -730,6 +794,39 @@ chi_plot_demographics <- function(table_name,
 
       ggplot2::ggsave(filepath, myplot, width = width, height = plot_height, dpi = dpi, units = "in")
       saved_files <- c(saved_files, filepath)
+    }
+
+  # - warn about custom labels that were not used ----
+    if (!is.null(custom_labels)) {
+      custom_matched <- data.table::rbindlist(custom_matched)
+      custom_suppressed <- data.table::rbindlist(custom_suppressed)
+
+      if (nrow(custom_suppressed) > 0) {
+        warning("\n\U26A0\UFE0F `custom_labels` has label(s) for bars with no result (e.g., suppressed), ",
+                "so there is no bar to label. These custom labels were NOT used, and the bars ",
+                "keep their suppression symbol:\n",
+                paste0(custom_suppressed[['indicator_key']], " / ", custom_suppressed[['cat1_group']],
+                       collapse = '\n'),
+                call. = FALSE, immediate. = TRUE)
+      }
+
+      # identify custom labels that never found a bar on any graph
+      if (nrow(custom_matched) > 0) {
+        custom_unmatched <- custom_labels[!custom_matched, on = c('indicator_key', 'cat1_group')]
+      } else {
+        custom_unmatched <- custom_labels
+      }
+      if (nrow(custom_unmatched) > 0) {
+        warning("\n\U0001F608\U0001F6A8 \U0001F608\U0001F6A8 \U0001F608\U0001F6A8 ",
+                nrow(custom_unmatched), " of the ", nrow(custom_labels), " row(s) in `custom_labels` ",
+                "did not match any bar, so they were NOT used:\n",
+                paste0(custom_unmatched[['indicator_key']], " / ", custom_unmatched[['cat1_group']],
+                       " -> '", custom_unmatched[['label']], "'", collapse = '\n'),
+                "\nCheck the spelling of `indicator_key` and `cat1_group` (they must match the ",
+                "results table exactly), and that `indicator_key` and `cat1_varname` did not ",
+                "filter those bars out.",
+                call. = FALSE, immediate. = TRUE)
+      }
     }
 
   # - return ----

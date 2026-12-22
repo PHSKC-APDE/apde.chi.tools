@@ -20,7 +20,8 @@ chi_plot_demographics(
   show_caption = TRUE,
   trim_margin = TRUE,
   title = NULL,
-  subtitle = NULL
+  subtitle = NULL,
+  custom_labels = NULL
 )
 }
 \arguments{
@@ -165,6 +166,34 @@ when \code{show_title = FALSE}.
 
 Default \code{subtitle = NULL}, which writes no subtitle and reserves no space for
 one.}
+
+\item{custom_labels}{A data.frame or data.table of bar labels to use instead
+of the standard ones, with three character columns:
+\itemize{
+\item \code{indicator_key}: the indicator whose graph the label belongs on.
+\item \code{cat1_group}: the bar to label, spelled exactly as in the results table
+(e.g. \code{'King County'}).
+\item \code{label}: the text to draw, e.g. \code{'<1\%'} or \code{'1,032 (78\%)'}.
+}
+
+Only the bars listed are changed; every other bar keeps its standard label,
+so you can replace a single label. Each custom label is drawn \strong{exactly as
+given}: nothing is added, not even the caution symbol (\code{'!'}), so include
+it in \code{label} if you want it. Each \code{indicator_key} / \code{cat1_group} pair may
+appear only once. Extra columns are ignored.
+
+A warning is given, and the label is not used, when a row of
+\code{custom_labels}:
+\itemize{
+\item matches a suppressed bar (or any bar with no \code{result}), which keeps its
+suppression symbol, or
+\item matches no bar on any graph made by the call, usually because of a typo
+in \code{indicator_key} or \code{cat1_group}, or because that bar was filtered out by
+\code{indicator_key} or \code{cat1_varname}.
+}
+
+Default \code{custom_labels = NULL}, which uses the standard labels for every
+bar.}
 }
 \value{
 Invisibly returns a character vector of the file paths written, one per
@@ -216,6 +245,11 @@ Output files are named \verb{<table_name>_<indicator_key>.<image_type>}, or
 \verb{<table_name>_<indicator_key>_<Sys.Date()>.<image_type>} when
 \code{date_stamp = TRUE}. Existing files with the same name in \code{output_dir} are
 overwritten.
+
+Bar labels are made from \code{result} (e.g. \code{'17.5\%'}), but any of them can be
+replaced with \code{custom_labels}. Custom labels go through the same placement
+checks as the standard ones, so a long custom label should be formatted
+properly.
 }
 \examples{
 \dontrun{
@@ -259,6 +293,19 @@ chi_plot_demographics(
   dpi = 150,
   prod = FALSE,
   show_caption = FALSE
+)
+
+# replace two of the standard labels, e.g. to show a count with the percent or
+# a '<1\%' that the standard rounding cannot produce. Every other bar keeps its
+# standard label
+chi_plot_demographics(
+  table_name = "brfss",
+  indicator_key = "chi_no_pcp",
+  custom_labels = data.table::data.table(
+    indicator_key = "chi_no_pcp",
+    cat1_group = c("King County", "Seattle"),
+    label = c("1,032 (78\%)", "<1\%")
+  )
 )
 }
 
