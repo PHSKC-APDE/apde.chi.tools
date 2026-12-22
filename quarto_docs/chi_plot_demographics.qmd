@@ -290,7 +290,7 @@ myplot <- chi_plot_demographics(
   custom_labels = data.table::data.table(
     indicator_key = 'chi_no_pcp',
     cat1_group = c('King County', 'Seattle'),
-    label = c('1,032 (78%)', '<1%')),  # made-up values, purely to show the feature
+    label = c('>>16.5%<<', '>>hi mom!<<')),  # made-up values, purely to show the feature
   output_dir = file.path(img_dir, 'custom_labels'),
   width = 9, height = 6, dpi = 150)
 ```
